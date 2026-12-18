@@ -1,3 +1,7 @@
+if(TARGET_CPU STREQUAL "i686")
+    set(zvbi_png_workaround ac_cv_lib_png_png_destroy_write_struct=no)
+endif()
+
 ExternalProject_Add(libzvbi
     DEPENDS
         libpng
@@ -8,7 +12,7 @@ ExternalProject_Add(libzvbi
     GIT_REMOTE_NAME origin
     GIT_TAG main
     UPDATE_COMMAND ""
-    CONFIGURE_COMMAND ${EXEC} <SOURCE_DIR>/autogen.sh && CONF=1 <SOURCE_DIR>/configure
+    CONFIGURE_COMMAND ${EXEC} <SOURCE_DIR>/autogen.sh && CONF=1 ${zvbi_png_workaround} <SOURCE_DIR>/configure
         --host=${TARGET_ARCH}
         --prefix=${MINGW_INSTALL_PREFIX}
         --disable-shared
