@@ -1,3 +1,7 @@
+if(TARGET_CPU STREQUAL "i686")
+    set(libsoxr_lto "LTO=0")
+endif()
+
 ExternalProject_Add(libsoxr
     GIT_REPOSITORY https://gitlab.com/shinchiro/soxr.git
     SOURCE_DIR ${SOURCE_LOCATION}
@@ -14,7 +18,7 @@ ExternalProject_Add(libsoxr
         -DWITH_OPENMP=OFF
         -DHAVE_WORDS_BIGENDIAN_EXITCODE=1
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-    BUILD_COMMAND ${EXEC} LTO=0 ninja -C <BINARY_DIR>
+    BUILD_COMMAND ${EXEC} ${libsoxr_lto} ninja -C <BINARY_DIR>
     INSTALL_COMMAND ${EXEC} ninja -C <BINARY_DIR> install
     LOG_DOWNLOAD 1 LOG_UPDATE 1 LOG_CONFIGURE 1 LOG_BUILD 1 LOG_INSTALL 1
 )
