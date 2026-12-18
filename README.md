@@ -206,6 +206,7 @@ to update flags which will pass on gcc, g++ and etc.
     - megasdk (with termcap, readline, cryptopp, sqlite, libuv, libsodium)
     - aom
     - dav1d
+    - dav2d
     - libplacebo (with glad, fast_float, xxhash)
     - fontconfig
     - libbs2b

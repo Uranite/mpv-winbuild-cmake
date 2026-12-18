@@ -1,0 +1,518 @@
+From d79248d1eddfd6aecec6250f825f96d1bb0d6088 Mon Sep 17 00:00:00 2001
+From: AdityaTeltia <teltia.aditya22@gmail.com>
+Date: Sun, 17 May 2026 13:44:44 +0530
+Subject: [PATCH] avformat/av2dec: Add AV2 low overhead OBU demuxer
+
+Implements a native demuxer for AV2 ULEB128-prefixed OBU streams, without
+relying on a bitstream filter or the AV1 implementation, avoiding issues
+where av1_frame_merge fails on AV2 OBUs.
+
+Packets are temporal units (a Temporal Delimiter and all OBUs up to the
+next one), the same grouping dav2d's own raw input reader uses. Timestamps
+are generated per temporal unit in decoding order; temporal units
+containing a closed loop key frame are flagged as key packets.
+
+Includes a FATE test for demuxing, which does not require a decoder. It
+uses the following AVM v15.0.0 conformance sample from dav2d-test-data,
+to be uploaded to fate-suite/av2/:
+  avm-v15.0.0-bus.352x288.l10.deltaq1.obu
+
+Co-authored-by: James Almer <jamrial@gmail.com>
+---
+ Changelog                 |   1 +
+ doc/general_contents.texi |   1 +
+ libavcodec/av2.h          |  57 +++++++
+ libavformat/Makefile      |   1 +
+ libavformat/allformats.c  |   1 +
+ libavformat/av2dec.c      | 315 ++++++++++++++++++++++++++++++++++++++
+ tests/Makefile            |   1 +
+ tests/fate/av2.mak        |   8 +
+ tests/ref/fate/av2-demux  |  15 ++
+ 9 files changed, 400 insertions(+)
+ create mode 100644 libavcodec/av2.h
+ create mode 100644 libavformat/av2dec.c
+ create mode 100644 tests/fate/av2.mak
+ create mode 100644 tests/ref/fate/av2-demux
+
+diff --git a/Changelog b/Changelog
+index c23487b..8efb97c 100644
+--- a/Changelog
++++ b/Changelog
+@@ -18,6 +18,7 @@ version <next>:
+ - DSD planar (dsd_lsbf_planar, dsd_msbf_planar) encoders
+ - DSF muxer
+ - AV2 decoding support through libdav2d
++- AV2 low overhead OBU demuxer
+ 
+ version 9.1:
+ - ASTC image encoding and decoding via libastcenc, with .astc and KTX 1.0 muxers and demuxers
+diff --git a/doc/general_contents.texi b/doc/general_contents.texi
+index eaf9a38..87a080e 100644
+--- a/doc/general_contents.texi
++++ b/doc/general_contents.texi
+@@ -758,6 +758,7 @@ library:
+ @item raw AMR-WB                @tab   @tab X
+ @item raw APAC                  @tab   @tab X
+ @item raw APV                   @tab X @tab X
++@item raw AV2 OBU                @tab   @tab X
+ @item raw aptX                  @tab X @tab X
+ @item raw aptX HD               @tab X @tab X
+ @item raw Bonk                  @tab   @tab X
+diff --git a/libavcodec/av2.h b/libavcodec/av2.h
+new file mode 100644
+index 0000000..2960491
+--- /dev/null
++++ b/libavcodec/av2.h
+@@ -0,0 +1,57 @@
++/*
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++/**
++ * @file
++ * AV2 common definitions
++ */
++
++#ifndef AVCODEC_AV2_H
++#define AVCODEC_AV2_H
++
++// OBU types (section 6.2.2).
++typedef enum {
++    // 0 reserved.
++    AV2_OBU_SEQUENCE_HEADER            = 1,
++    AV2_OBU_TEMPORAL_DELIMITER         = 2,
++    AV2_OBU_MULTI_FRAME_HDR            = 3,
++    AV2_OBU_CLOSED_LOOP_KF             = 4,
++    AV2_OBU_OPEN_LOOP_KF               = 5,
++    AV2_OBU_LEADING_TILE_GRP           = 6,
++    AV2_OBU_TILE_GRP                   = 7,
++    AV2_OBU_METADATA                   = 8,
++    AV2_OBU_METADATA_GRP               = 9,
++    AV2_OBU_SWITCH                     = 10,
++    AV2_OBU_LEADING_SEF                = 11,
++    AV2_OBU_REGULAR_SEF                = 12,
++    AV2_OBU_LEADING_TIP                = 13,
++    AV2_OBU_REGULAR_TIP                = 14,
++    AV2_OBU_BUFFER_REMOVAL_TIMING      = 15,
++    AV2_OBU_LAYER_CONFIGURATION_RECORD = 16,
++    AV2_OBU_ATLAS_SEG                  = 17,
++    AV2_OBU_OPERATING_POINT_SE         = 18,
++    AV2_OBU_BRIDGE_FRAME               = 19,
++    AV2_OBU_MSDO                       = 20,
++    AV2_OBU_RAS_FRAME                  = 21,
++    AV2_OBU_QUANTIZATION_MATRIX        = 22,
++    AV2_OBU_FILM_GRAIN                 = 23,
++    AV2_OBU_CONTENT_INTERPRETATION     = 24,
++    AV2_OBU_PADDING                    = 25,
++} AV2_OBU_Type;
++
++#endif /* AVCODEC_AV2_H */
+diff --git a/libavformat/Makefile b/libavformat/Makefile
+index 3f294d6..8276163 100644
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -447,6 +447,7 @@ OBJS-$(CONFIG_NUT_DEMUXER)               += nutdec.o nut.o
+ OBJS-$(CONFIG_NUT_MUXER)                 += nutenc.o nut.o
+ OBJS-$(CONFIG_NUV_DEMUXER)               += nuv.o
+ OBJS-$(CONFIG_AV1_DEMUXER)               += av1dec.o
++OBJS-$(CONFIG_AV2_DEMUXER)               += av2dec.o
+ OBJS-$(CONFIG_OBU_DEMUXER)               += av1dec.o
+ OBJS-$(CONFIG_OBU_MUXER)                 += rawenc.o
+ OBJS-$(CONFIG_OGG_DEMUXER)               += replaygain.o     \
+diff --git a/libavformat/allformats.c b/libavformat/allformats.c
+index 98c844a..4d9e382 100644
+--- a/libavformat/allformats.c
++++ b/libavformat/allformats.c
+@@ -92,6 +92,7 @@ extern const FFOutputFormat ff_astc_muxer;
+ extern const FFInputFormat  ff_au_demuxer;
+ extern const FFOutputFormat ff_au_muxer;
+ extern const FFInputFormat  ff_av1_demuxer;
++extern const FFInputFormat  ff_av2_demuxer;
+ extern const FFInputFormat  ff_avi_demuxer;
+ extern const FFOutputFormat ff_avi_muxer;
+ extern const FFOutputFormat ff_avif_muxer;
+diff --git a/libavformat/av2dec.c b/libavformat/av2dec.c
+new file mode 100644
+index 0000000..65e5ead
+--- /dev/null
++++ b/libavformat/av2dec.c
+@@ -0,0 +1,315 @@
++/*
++ * AV2 low overhead OBU demuxer
++ * Copyright (c) 2026 Aditya Teltia
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++/**
++ * @file
++ * AV2 low overhead OBU demuxer.
++ *
++ * AV2 OBU framing format (from dav2d parse_obus, src/obu.c):
++ *   [ULEB128 length][has_extension:1][obu_type:5][tlayer_id:2]
++ *   [optional extension: mlayer_id:3 xlayer_id:5]
++ *   [payload: length bytes - header bytes]
++ *
++ * This is different from AV1's OBU format:
++ *   AV1: [forbidden:1][type:4][ext:1][has_size:1][reserved:1][opt ext][opt size][payload]
++ *   AV2: [ULEB128 total_len][ext:1][type:5][tlayer:2][opt ext][payload]
++ *
++ * Packets are complete temporal units: a Temporal Delimiter OBU and all OBUs
++ * that follow it, up to but not including the next Temporal Delimiter. This is
++ * the same grouping the raw (Section 5) input reader of dav2d uses, and
++ * matches the one-displayed-frame-per-temporal-unit model that reader assumes
++ * when counting frames. Each OBU keeps its ULEB128 length prefix.
++ *
++ * Timestamps are generated per temporal unit, i.e. in decoding order. Frames
++ * may be output in a different (implicit) order; the decoder is responsible
++ * for mapping these timestamps onto frames in presentation order.
++ */
++
++#include "config_components.h"
++
++#include "libavutil/common.h"
++#include "libavutil/opt.h"
++#include "libavcodec/av2.h"
++#include "avformat.h"
++#include "avio_internal.h"
++#include "demux.h"
++#include "internal.h"
++
++/*
++ * Maximum bytes to peek for probe:
++ *   ULEB128 (up to 9 bytes) + 1-byte OBU header + 1-byte extension = 11 bytes
++ */
++#define MAX_AV2_OBU_HEADER_SIZE 11
++
++typedef struct AV2DemuxContext {
++    const AVClass *class;
++    AVRational    framerate;
++} AV2DemuxContext;
++
++/**
++ * Read a ULEB128 value from a byte array.
++ * @param buf       input buffer
++ * @param buf_size  available bytes
++ * @param[out] val  decoded value
++ * @return number of bytes consumed, or < 0 on error/truncation
++ */
++static int read_uleb128(const uint8_t *buf, int buf_size, uint64_t *val)
++{
++    *val = 0;
++    for (int i = 0; i < 8 && i < buf_size; i++) {
++        uint8_t byte = buf[i];
++        *val |= (uint64_t)(byte & 0x7f) << (i * 7);
++        if (!(byte & 0x80))
++            return i + 1;
++    }
++    return AVERROR_INVALIDDATA;
++}
++
++/**
++ * Parse one AV2 OBU from buf, return total OBU size (length field + content)
++ * and OBU type.
++ *
++ * AV2 OBU wire format:
++ *   ULEB128(content_length) | has_ext(1) | type(5) | tlayer(2) | [ext(8)] | payload
++ *
++ * @param[out] obu_type   OBU type field
++ * @return total packet size (ULEB128 bytes + content_length), or < 0 on error
++ */
++static int parse_av2_obu(const uint8_t *buf, int buf_size, int *obu_type)
++{
++    uint64_t content_len;
++    uint8_t hdr;
++    int leb_bytes;
++    int has_ext;
++    int min_hdr;
++
++    if (buf_size < 2)
++        return AVERROR_INVALIDDATA;
++
++    /* Read ULEB128 content length */
++    leb_bytes = read_uleb128(buf, buf_size, &content_len);
++    if (leb_bytes < 0)
++        return leb_bytes;
++    if (content_len > INT_MAX - leb_bytes)
++        return AVERROR_INVALIDDATA;
++
++    /* Parse OBU header byte (first byte of content) */
++    if (leb_bytes >= buf_size)
++        return AVERROR_INVALIDDATA;
++
++    hdr       = buf[leb_bytes];
++    has_ext   = (hdr >> 7) & 1;
++    *obu_type = (hdr >> 2) & 0x1f;  /* bits [6:2] = 5-bit type */
++    /* bits [1:0] = tlayer_id, ignored */
++
++    /* Minimum content is 1 byte header (+ 1 byte ext if present) */
++    min_hdr = 1 + has_ext;
++    if (content_len < (uint64_t)min_hdr)
++        return AVERROR_INVALIDDATA;
++
++    return leb_bytes + (int)content_len;
++}
++
++static int is_kf(int type)
++{
++    return type == AV2_OBU_CLOSED_LOOP_KF || type == AV2_OBU_OPEN_LOOP_KF;
++}
++
++//return < 0 if we need more data
++static int get_score(int type, int *seq)
++{
++    if (type == AV2_OBU_SEQUENCE_HEADER) {
++        *seq = 1;
++        return -1;
++    } else if (is_kf(type))
++        return *seq ? AVPROBE_SCORE_EXTENSION + 1 : 0;
++    return -1;
++}
++
++static int av2_probe(const AVProbeData *p)
++{
++    uint64_t content_len;
++    int leb_bytes;
++    int pos = 0;
++    int ret, hdr, type, seq = 0;
++
++    // Check that the first OBU is a Temporal Delimiter.
++    leb_bytes = read_uleb128(p->buf, p->buf_size, &content_len);
++    if (leb_bytes < 0 || !content_len)
++        return 0;
++    if (content_len > (uint64_t)(p->buf_size - leb_bytes))
++        return 0;
++
++    hdr  = p->buf[leb_bytes];
++    type = (hdr >> 2) & 0x1f;
++    // A Temporal Delimiter has no payload beyond its header.
++    if (type != AV2_OBU_TEMPORAL_DELIMITER || content_len != 1 + (hdr >> 7))
++        return 0;
++
++    pos += leb_bytes + (int)content_len;
++
++    while (1) {
++        leb_bytes = read_uleb128(p->buf + pos, p->buf_size - pos, &content_len);
++        if (leb_bytes < 0 || !content_len || content_len > 0x40000000)
++            return 0;
++        if (leb_bytes >= p->buf_size - pos)
++            return 0;
++
++        hdr  = p->buf[pos + leb_bytes];
++        type = (hdr >> 2) & 0x1f;
++
++        ret = get_score(type, &seq);
++        if (ret >= 0)
++            return ret;
++
++        if (pos + (int64_t)leb_bytes + content_len > p->buf_size)
++            return 0;
++
++        pos += leb_bytes + (int)content_len;
++    }
++
++    return 0;
++}
++
++static int av2_read_header(AVFormatContext *s)
++{
++    AV2DemuxContext *c = s->priv_data;
++    AVStream *st;
++
++    st = avformat_new_stream(s, NULL);
++    if (!st)
++        return AVERROR(ENOMEM);
++
++    st->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
++    st->codecpar->codec_id   = AV_CODEC_ID_AV2;
++    st->avg_frame_rate       = c->framerate;
++
++    avpriv_set_pts_info(st, 64, 1, 1200000);
++
++    return 0;
++}
++
++/**
++ * Peek at the next OBU without consuming it.
++ * @return total OBU size (ULEB128 bytes + content length), 0 on EOF,
++ *         or < 0 on error
++ */
++static int peek_obu(AVFormatContext *s, int *type)
++{
++    uint8_t peek[MAX_AV2_OBU_HEADER_SIZE + AV_INPUT_BUFFER_PADDING_SIZE];
++    int64_t seek_ret;
++    int peek_size, total_size, ret;
++
++    if ((ret = ffio_ensure_seekback(s->pb, MAX_AV2_OBU_HEADER_SIZE)) < 0)
++        return ret;
++
++    peek_size = avio_read(s->pb, peek, MAX_AV2_OBU_HEADER_SIZE);
++    if (peek_size == AVERROR_EOF)
++        return 0;
++    if (peek_size < 0)
++        return peek_size;
++
++    memset(peek + peek_size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
++
++    total_size = parse_av2_obu(peek, peek_size, type);
++    if (total_size < 0) {
++        av_log(s, AV_LOG_ERROR, "Failed to parse AV2 OBU header\n");
++        return total_size;
++    }
++    av_log(s, AV_LOG_TRACE, "OBU type %d, size %d\n", *type, total_size);
++
++    seek_ret = avio_seek(s->pb, -peek_size, SEEK_CUR);
++    if (seek_ret < 0)
++        return (int)seek_ret;
++
++    return total_size;
++}
++
++static int av2_read_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    int total_size, type, ret, key = 0;
++
++    for (int first = 1;; first = 0) {
++        total_size = peek_obu(s, &type);
++        if (total_size < 0)
++            return total_size;
++        if (!total_size) {
++            if (first)
++                return AVERROR_EOF;
++            break;
++        }
++
++        if (first) {
++            if (type != AV2_OBU_TEMPORAL_DELIMITER)
++                av_log(s, AV_LOG_WARNING,
++                       "Temporal unit does not start with a Temporal Delimiter\n");
++        } else if (type == AV2_OBU_TEMPORAL_DELIMITER) {
++            break; // belongs to the next temporal unit
++        }
++
++        // Only closed loop key frames are random access points without
++        // leading pictures.
++        if (type == AV2_OBU_CLOSED_LOOP_KF)
++            key = 1;
++
++        ret = first ? av_get_packet(s->pb, pkt, total_size)
++                    : av_append_packet(s->pb, pkt, total_size);
++        if (ret < 0)
++            return ret;
++        if (ret != total_size) {
++            av_log(s, AV_LOG_ERROR, "Short read for AV2 OBU\n");
++            return AVERROR_INVALIDDATA;
++        }
++    }
++
++    if (key)
++        pkt->flags |= AV_PKT_FLAG_KEY;
++    pkt->stream_index = 0;
++    return 0;
++}
++
++#define DEC AV_OPT_FLAG_DECODING_PARAM
++#define OFFSET(x) offsetof(AV2DemuxContext, x)
++static const AVOption av2_options[] = {
++    { "framerate", "set framerate", OFFSET(framerate), AV_OPT_TYPE_VIDEO_RATE,
++      {.str = "25"}, 0, INT_MAX, DEC },
++    { NULL },
++};
++#undef OFFSET
++
++static const AVClass av2_demuxer_class = {
++    .class_name = "AV2 low overhead OBU demuxer",
++    .item_name  = av_default_item_name,
++    .option     = av2_options,
++    .version    = LIBAVUTIL_VERSION_INT,
++};
++
++const FFInputFormat ff_av2_demuxer = {
++    .p.name         = "av2",
++    .p.long_name    = NULL_IF_CONFIG_SMALL("AV2 low overhead OBU"),
++    .p.extensions   = "obu",
++    .p.flags        = AVFMT_GENERIC_INDEX | AVFMT_NO_BYTE_SEEK | AVFMT_NOTIMESTAMPS,
++    .p.priv_class   = &av2_demuxer_class,
++    .priv_data_size = sizeof(AV2DemuxContext),
++    .read_probe     = av2_probe,
++    .read_header    = av2_read_header,
++    .read_packet    = av2_read_packet,
++};
+diff --git a/tests/Makefile b/tests/Makefile
+index 480e782..06027ac 100644
+--- a/tests/Makefile
++++ b/tests/Makefile
+@@ -187,6 +187,7 @@ include $(SRC_PATH)/tests/fate/apv.mak
+ include $(SRC_PATH)/tests/fate/atrac.mak
+ include $(SRC_PATH)/tests/fate/audio.mak
+ include $(SRC_PATH)/tests/fate/av1.mak
++include $(SRC_PATH)/tests/fate/av2.mak
+ include $(SRC_PATH)/tests/fate/bmp.mak
+ include $(SRC_PATH)/tests/fate/build.mak
+ include $(SRC_PATH)/tests/fate/caf.mak
+diff --git a/tests/fate/av2.mak b/tests/fate/av2.mak
+new file mode 100644
+index 0000000..9c1cbf6
+--- /dev/null
++++ b/tests/fate/av2.mak
+@@ -0,0 +1,8 @@
++# Decoding needs an external library whose output can change between
++# versions, so only demuxing is tested. Does not require an AV2 decoder.
++FATE_AV2_FFMPEG-$(call FRAMECRC, AV2) += fate-av2-demux
++fate-av2-demux: CMD = framecrc -nofind_stream_info -i $(TARGET_SAMPLES)/av2/avm-v15.0.0-bus.352x288.l10.deltaq1.obu -map 0:v:0 -c:v copy
++
++FATE_SAMPLES_FFMPEG += $(FATE_AV2_FFMPEG-yes)
++
++fate-av2: $(FATE_AV2_FFMPEG-yes)
+diff --git a/tests/ref/fate/av2-demux b/tests/ref/fate/av2-demux
+new file mode 100644
+index 0000000..a816e9f
+--- /dev/null
++++ b/tests/ref/fate/av2-demux
+@@ -0,0 +1,15 @@
++#tb 0: 1/1200000
++#media_type 0: video
++#codec_id 0: av2
++#dimensions 0: 0x0
++#sar 0: 0/1
++0,          0,          0,    48000,      344, 0xf6f4a772
++0,      48000,      48000,    48000,      209, 0x51d366f0, F=0x0
++0,      96000,      96000,    48000,       83, 0x91f52e6f, F=0x0
++0,     144000,     144000,    48000,       34, 0xf3c10fe6, F=0x0
++0,     192000,     192000,    48000,        7, 0x04e20210, F=0x0
++0,     240000,     240000,    48000,       31, 0xce8a0e51, F=0x0
++0,     288000,     288000,    48000,       56, 0xe44a1afa, F=0x0
++0,     336000,     336000,    48000,       30, 0xd7520eb4, F=0x0
++0,     384000,     384000,    48000,       34, 0x05a21063, F=0x0
++0,     432000,     432000,    48000,       24, 0x7bea0b07, F=0x0
+-- 
+2.55.0.windows.2
+

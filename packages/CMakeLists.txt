@@ -55,6 +55,7 @@ list(APPEND ep
     aom
     xxhash
     dav1d
+    dav2d
     libwebp
     vapoursynth
     libbs2b
