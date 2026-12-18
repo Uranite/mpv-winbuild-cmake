@@ -98,6 +98,10 @@ jobs:
           restore-keys: |
             ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain
 
+      - name: Cleaning cached package state
+        run: |
+          rm -rf build_$BIT/packages src_packages
+
       - name: Running custom command
         if: ${{ github.event.inputs.command != '' }}
         continue-on-error: true
