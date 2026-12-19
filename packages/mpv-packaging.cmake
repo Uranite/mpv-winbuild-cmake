@@ -1,13 +1,12 @@
 set(PACKAGE ${CMAKE_CURRENT_BINARY_DIR}/mpv-packaging-prefix/src/packaging.sh)
 file(WRITE ${PACKAGE}
 "#!/bin/bash
-7z x -y $1/d3dcompiler*.7z
 for dir in $2/mpv*$3*; do
 if [ -d $dir ] && [[ $dir =~ mpv-$3.*-git-* ]]; then
-    cp -r $1/mpv-root/* $1/$3/d3dcompiler_43.dll $dir
+    cp -r $1/mpv-root/* $dir
     7z a -m0=lzma2 -mx=9 -ms=on $dir.7z $dir/* -x!*.7z
 elif [ -d $dir ] && [[ $dir =~ mpv-.*$3$ ]]; then
-    cp -r $1/mpv-root/mpv $1/mpv-root/fonts $1/$3/d3dcompiler_43.dll $dir
+    cp -r $1/mpv-root/mpv $1/mpv-root/fonts $dir
     7z a -m0=lzma2 -mx=9 -ms=on $dir.7z $dir/* -x!*.7z
 elif [ -d $dir ]; then
     7z a -m0=lzma2 -mx=9 -ms=on $dir.7z $dir/* -x!*.7z
