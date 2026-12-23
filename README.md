@@ -196,14 +196,12 @@ to update flags which will pass on gcc, g++ and etc.
     - vulkan
     - spirv-cross
     - fribidi
-    - ~~nettle~~
     - curl
     - libxml2
     - amf-headers
     - avisynth-headers
     - nvcodec-headers
     - libvpl
-    - megasdk (with termcap, readline, cryptopp, sqlite, libuv, libsodium)
     - aom
     - dav1d
     - dav2d
@@ -233,14 +231,10 @@ to update flags which will pass on gcc, g++ and etc.
     - bzip2
 
 - Zip
-    - xvidcore (1.3.7)
     - lzo (2.10)
     - libopenmpt (0.7.12)
     - libiconv (1.18)
-    - ~~gmp (6.3.0)~~
     - vapoursynth (R65/R63)
-    - ~~mbedtls (3.5.0)~~
-    - ~~libressl (3.1.5)~~
 
 
 ### WSL workaround
