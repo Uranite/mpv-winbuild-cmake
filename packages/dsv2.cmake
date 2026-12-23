@@ -21,7 +21,12 @@ ExternalProject_Add(dsv2
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ${EXEC} bash ${DSV2_BUILD_SCRIPT} <SOURCE_DIR> <BINARY_DIR>
-    INSTALL_COMMAND ${EXEC} bash -c "mkdir -p ${MINGW_INSTALL_PREFIX}/include/dsv2 ${MINGW_INSTALL_PREFIX}/lib/pkgconfig && cp <BINARY_DIR>/libdsv2.a ${MINGW_INSTALL_PREFIX}/lib/ && cp <SOURCE_DIR>/src/dsv.h <SOURCE_DIR>/src/dsv_decoder.h ${MINGW_INSTALL_PREFIX}/include/dsv2/ && cp ${CMAKE_CURRENT_BINARY_DIR}/dsv2.pc ${MINGW_INSTALL_PREFIX}/lib/pkgconfig/"
+    INSTALL_COMMAND ${EXEC} ${CMAKE_COMMAND} -E make_directory ${MINGW_INSTALL_PREFIX}/include/dsv2
+    COMMAND ${EXEC} ${CMAKE_COMMAND} -E make_directory ${MINGW_INSTALL_PREFIX}/lib/pkgconfig
+    COMMAND ${EXEC} ${CMAKE_COMMAND} -E copy <BINARY_DIR>/libdsv2.a ${MINGW_INSTALL_PREFIX}/lib/
+    COMMAND ${EXEC} ${CMAKE_COMMAND} -E copy <SOURCE_DIR>/src/dsv.h ${MINGW_INSTALL_PREFIX}/include/dsv2/
+    COMMAND ${EXEC} ${CMAKE_COMMAND} -E copy <SOURCE_DIR>/src/dsv_decoder.h ${MINGW_INSTALL_PREFIX}/include/dsv2/
+    COMMAND ${EXEC} ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/dsv2.pc ${MINGW_INSTALL_PREFIX}/lib/pkgconfig/
     LOG_DOWNLOAD 1 LOG_UPDATE 1 LOG_CONFIGURE 1 LOG_BUILD 1 LOG_INSTALL 1
 )
 
