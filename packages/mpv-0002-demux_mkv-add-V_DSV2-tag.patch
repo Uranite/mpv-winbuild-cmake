@@ -1,0 +1,12 @@
+diff --git a/demux/demux_mkv.c b/demux/demux_mkv.c
+index 9356a6c..c9d2f62 100644
+--- a/demux/demux_mkv.c
++++ b/demux/demux_mkv.c
+@@ -1617,6 +1617,7 @@ static const char *const mkv_video_tags[][2] = {
+     {"V_SNOW",              "snow"},
+     {"V_AV1",               "av1"},
+     {"V_AV2",               "av2"},
++    {"V_DSV2",              "dsv2"},
+     {"V_PNG",               "png"},
+     {"V_AVS2",              "avs2"},
+     {"V_AVS3",              "avs3"},

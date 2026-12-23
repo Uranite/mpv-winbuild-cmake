@@ -207,6 +207,7 @@ to update flags which will pass on gcc, g++ and etc.
     - aom
     - dav1d
     - dav2d
+    - dsv2
     - libplacebo (with glad, fast_float, xxhash)
     - fontconfig
     - libbs2b

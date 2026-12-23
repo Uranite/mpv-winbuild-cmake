@@ -1,0 +1,11 @@
+prefix=@MINGW_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: dsv2
+Description: Digital Subband Video 2 codec library
+URL: https://github.com/LMP88959/Digital-Subband-Video-2
+Version: 2.9
+Libs: -L${libdir} -ldsv2
+Cflags: -I${includedir}

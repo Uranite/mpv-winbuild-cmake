@@ -1,0 +1,13 @@
+diff --git a/src/dsv.h b/src/dsv.h
+index 283136f..a4b838f 100644
+--- a/src/dsv.h
++++ b/src/dsv.h
+@@ -339,7 +339,7 @@ extern char *dsv_lvlname[DSV_LEVEL_DEBUG + 1];
+ #define DSV_INFO(x)    DSV_LOG_LVL(DSV_LEVEL_INFO, x)
+ #define DSV_DEBUG(x)   DSV_LOG_LVL(DSV_LEVEL_DEBUG, x)
+ 
+-#if 1
++#if 0
+ #define DSV_ASSERT(x) do {                  \
+     if (!(x)) {                             \
+         DSV_ERROR(("assert: " #x));         \

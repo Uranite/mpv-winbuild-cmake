@@ -39,6 +39,7 @@ ExternalProject_Add(ffmpeg
         svtav1
         dav1d
         dav2d
+        dsv2
         vapoursynth
         ${ffmpeg_uavs3d}
         ${ffmpeg_davs2}
@@ -90,6 +91,7 @@ ExternalProject_Add(ffmpeg
         --enable-libsvtav1
         --enable-libdav1d
         --enable-libdav2d
+        --enable-libdsv2
         ${ffmpeg_davs2_cmd}
         ${ffmpeg_uavs3d_cmd}
         --enable-libzimg
