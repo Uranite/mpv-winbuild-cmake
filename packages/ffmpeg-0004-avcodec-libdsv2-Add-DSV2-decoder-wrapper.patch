@@ -1,4 +1,4 @@
-From 458c112ea0f429ab84a6b312e108ad713a744a2c Mon Sep 17 00:00:00 2001
+From 775975f480a271fa28c667923d3e1327fe527584 Mon Sep 17 00:00:00 2001
 From: Uranite <62639703+Uranite@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 15:30:12 +0700
 Subject: [PATCH] avcodec/libdsv2: Add DSV2 decoder wrapper via libdsv2
@@ -15,24 +15,24 @@ the Digital-Subband-Video-2 reference library.
 ---
  Changelog                 |   1 +
  configure                 |   4 +
- doc/APIchanges            |   5 +-
+ doc/APIchanges            |   3 +
  doc/general_contents.texi |  11 ++
  libavcodec/Makefile       |   1 +
  libavcodec/allcodecs.c    |   1 +
  libavcodec/codec_desc.c   |   7 +
  libavcodec/codec_id.h     |   1 +
  libavcodec/libdsv2.c      | 282 ++++++++++++++++++++++++++++++++++++++
- libavcodec/version.h      |   4 +-
+ libavcodec/version.h      |   2 +-
  libavformat/matroska.c    |   1 +
- 11 files changed, 315 insertions(+), 3 deletions(-)
+ 11 files changed, 313 insertions(+), 1 deletion(-)
  create mode 100644 libavcodec/libdsv2.c
 
 diff --git a/Changelog b/Changelog
-index 8efb97c43d..4cf00d1b68 100644
+index 79973624f5..b354b3a685 100644
 --- a/Changelog
 +++ b/Changelog
-@@ -19,6 +19,7 @@ version <next>:
- - DSF muxer
+@@ -23,6 +23,7 @@ version <next>:
+ - Faster seeking with the H.264 QSV decoder
  - AV2 decoding support through libdav2d
  - AV2 low overhead OBU demuxer
 +- DSV2 decoding support through libdsv2
@@ -40,7 +40,7 @@ index 8efb97c43d..4cf00d1b68 100644
  version 9.1:
  - ASTC image encoding and decoding via libastcenc, with .astc and KTX 1.0 muxers and demuxers
 diff --git a/configure b/configure
-index e014b91420..e54526901f 100755
+index 08bd034ff1..34faab0ffe 100755
 --- a/configure
 +++ b/configure
 @@ -231,6 +231,7 @@ External library support:
@@ -59,7 +59,7 @@ index e014b91420..e54526901f 100755
      libflite
      libfontconfig
      libfreetype
-@@ -3832,6 +3834,7 @@ libdav2d_decoder_deps="libdav2d"
+@@ -3837,6 +3839,7 @@ libdav2d_decoder_deps="libdav2d"
  libdav2d_decoder_select="itut_t35"
  libdavs2_decoder_deps="libdavs2"
  libdavs2_decoder_select="avs2_parser"
@@ -67,7 +67,7 @@ index e014b91420..e54526901f 100755
  libfdk_aac_decoder_deps="libfdk_aac"
  libfdk_aac_encoder_deps="libfdk_aac"
  libfdk_aac_encoder_select="audio_frame_queue"
-@@ -7323,6 +7326,7 @@ enabled libdav2d          && require_pkg_config libdav2d dav2d "dav2d/dav2d.h" "
+@@ -7330,6 +7333,7 @@ enabled libdav2d          && require_pkg_config libdav2d dav2d "dav2d/dav2d.h" "
                               { check_cpp_condition libdav2d dav2d/dav2d.h "DAV2D_API_VERSION_MAJOR >= 1" ||
                                 die "ERROR: libdav2d requires dav2d API version >= 1.0.0"; }
  enabled libdavs2          && require_pkg_config libdavs2 "davs2 >= 1.6.0" davs2.h davs2_decoder_open
@@ -76,23 +76,21 @@ index e014b91420..e54526901f 100755
  enabled libdrm            && check_pkg_config libdrm libdrm xf86drm.h drmGetVersion
  enabled libdvdnav         && require_pkg_config libdvdnav "dvdnav >= 6.1.0" dvdnav/dvdnav.h dvdnav_open2
 diff --git a/doc/APIchanges b/doc/APIchanges
-index 88c53d2a09..9edc40daf8 100644
+index 8c39713f27..eb1377a9f2 100644
 --- a/doc/APIchanges
 +++ b/doc/APIchanges
-@@ -2,7 +2,10 @@ The last version increases of all libraries were on 2026-06-23.
+@@ -2,6 +2,9 @@ The last version increases of all libraries were on 2026-06-23.
  
  API changes, most recent first:
  
--2026-12-xx - xxxxxxxxxx - lavc 63.31.100 - codec_id.h
-+2026-12-xx - xxxxxxxxxx - lavc 63.32.100 - codec_id.h
++2026-12-xx - xxxxxxxxxx - lavc 63.38.100 - codec_id.h
 +  Add AV_CODEC_ID_DSV2.
 +
-+2026-12-20 - xxxxxxxxxx - lavc 63.31.100 - codec_id.h
+ 2026-12-xx - xxxxxxxxxx - lavc 63.37.100 - codec_id.h
    Add AV_CODEC_ID_AV2.
  
- 2026-12-xx - xxxxxxxxxx - lavu 61.22.100 - avstring.h
 diff --git a/doc/general_contents.texi b/doc/general_contents.texi
-index 87a080eff2..4c1ec0f5cd 100644
+index 5ef28c3526..b8850d2a2c 100644
 --- a/doc/general_contents.texi
 +++ b/doc/general_contents.texi
 @@ -175,6 +175,15 @@ dav2d has not made a release supported by FFmpeg yet. Its development
@@ -111,7 +109,7 @@ index 87a080eff2..4c1ec0f5cd 100644
  @section davs2
  
  FFmpeg can make use of the davs2 library for AVS2-P2/IEEE1857.4 video decoding.
-@@ -1061,6 +1070,8 @@ following image formats are supported:
+@@ -1064,6 +1073,8 @@ following image formats are supported:
      @tab Supported through external libraries libaom, libdav1d, librav1e and libsvtav1
  @item AV2                    @tab     @tab  E
      @tab Supported through external library libdav2d
@@ -121,10 +119,10 @@ index 87a080eff2..4c1ec0f5cd 100644
      @tab fourcc: AVrp
  @item AVS2-P2/IEEE1857.4     @tab  E  @tab  E
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index 6bdd6adfd1..9325d4c3d9 100644
+index 430e9f4c91..ad8ab93383 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1201,6 +1201,7 @@ OBJS-$(CONFIG_LIBCODEC2_DECODER)          += libcodec2.o
+@@ -1198,6 +1198,7 @@ OBJS-$(CONFIG_LIBCODEC2_DECODER)          += libcodec2.o
  OBJS-$(CONFIG_LIBCODEC2_ENCODER)          += libcodec2.o
  OBJS-$(CONFIG_LIBDAV1D_DECODER)           += libdav1d.o av1_parse.o
  OBJS-$(CONFIG_LIBDAV2D_DECODER)           += libdav2d.o av1_parse.o
@@ -133,10 +131,10 @@ index 6bdd6adfd1..9325d4c3d9 100644
  OBJS-$(CONFIG_LIBFDK_AAC_DECODER)         += libfdk-aacdec.o
  OBJS-$(CONFIG_LIBFDK_AAC_ENCODER)         += libfdk-aacenc.o
 diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
-index a52e982449..6aea700e0f 100644
+index cca1baffda..c7b673df51 100644
 --- a/libavcodec/allcodecs.c
 +++ b/libavcodec/allcodecs.c
-@@ -787,6 +787,7 @@ extern const FFCodec ff_libcodec2_encoder;
+@@ -789,6 +789,7 @@ extern const FFCodec ff_libcodec2_encoder;
  extern const FFCodec ff_libcodec2_decoder;
  extern const FFCodec ff_libdav1d_decoder;
  extern const FFCodec ff_libdav2d_decoder;
@@ -145,7 +143,7 @@ index a52e982449..6aea700e0f 100644
  extern const FFCodec ff_libfdk_aac_encoder;
  extern const FFCodec ff_libfdk_aac_decoder;
 diff --git a/libavcodec/codec_desc.c b/libavcodec/codec_desc.c
-index fd249d9cae..7adf00c03c 100644
+index 44faab4979..d91a32e67f 100644
 --- a/libavcodec/codec_desc.c
 +++ b/libavcodec/codec_desc.c
 @@ -2025,6 +2025,13 @@ static const AVCodecDescriptor codec_descriptors[] = {
@@ -163,7 +161,7 @@ index fd249d9cae..7adf00c03c 100644
      /* various PCM "codecs" */
      {
 diff --git a/libavcodec/codec_id.h b/libavcodec/codec_id.h
-index 8d534c9918..8b1ebaa3f8 100644
+index a8ad1de2ca..ceddcb6cf7 100644
 --- a/libavcodec/codec_id.h
 +++ b/libavcodec/codec_id.h
 @@ -328,6 +328,7 @@ enum AVCodecID {
@@ -463,20 +461,18 @@ index 0000000000..87a1c2a465
 +    .p.wrapper_name = "libdsv2",
 +};
 diff --git a/libavcodec/version.h b/libavcodec/version.h
-index 1cf9651391..56dbb9238d 100644
+index 376388c5bb..0fae3d06d3 100644
 --- a/libavcodec/version.h
 +++ b/libavcodec/version.h
-@@ -29,8 +29,8 @@
+@@ -29,7 +29,7 @@
  
  #include "version_major.h"
  
--#define LIBAVCODEC_VERSION_MINOR  31
--#define LIBAVCODEC_VERSION_MICRO 102
-+#define LIBAVCODEC_VERSION_MINOR  32
-+#define LIBAVCODEC_VERSION_MICRO 100
+-#define LIBAVCODEC_VERSION_MINOR  37
++#define LIBAVCODEC_VERSION_MINOR  38
+ #define LIBAVCODEC_VERSION_MICRO 100
  
  #define LIBAVCODEC_VERSION_INT  AV_VERSION_INT(LIBAVCODEC_VERSION_MAJOR, \
-                                                LIBAVCODEC_VERSION_MINOR, \
 diff --git a/libavformat/matroska.c b/libavformat/matroska.c
 index 65e3bdbd4e..c72a127563 100644
 --- a/libavformat/matroska.c

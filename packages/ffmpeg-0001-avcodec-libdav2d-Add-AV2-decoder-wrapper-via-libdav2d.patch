@@ -1,4 +1,4 @@
-From acdc423e803b0ee3e553cbbabe4104c81db7e970 Mon Sep 17 00:00:00 2001
+From 2c376e7f38a4a0e5419d15c3c9c446f5efce3b95 Mon Sep 17 00:00:00 2001
 From: AdityaTeltia <teltia.aditya22@gmail.com>
 Date: Sun, 3 May 2026 12:12:22 +0530
 Subject: [PATCH] avcodec/libdav2d: Add AV2 decoder wrapper via libdav2d
@@ -71,23 +71,24 @@ and against 6fbce209, where results match dav2d's own CLI.
  libavcodec/codec_desc.c   |   8 +
  libavcodec/codec_id.h     |   1 +
  libavcodec/libdav2d.c     | 889 ++++++++++++++++++++++++++++++++++++++
- 9 files changed, 924 insertions(+)
+ libavcodec/version.h      |   4 +-
+ 10 files changed, 926 insertions(+), 2 deletions(-)
  create mode 100644 libavcodec/libdav2d.c
 
 diff --git a/Changelog b/Changelog
-index fa118c6..c23487b 100644
+index 449364d724..4c5351bce9 100644
 --- a/Changelog
 +++ b/Changelog
-@@ -17,6 +17,7 @@ version <next>:
- - cc_dec: CEA-608 conformance fixes and a data_channel option
- - DSD planar (dsd_lsbf_planar, dsd_msbf_planar) encoders
- - DSF muxer
+@@ -21,6 +21,7 @@ version <next>:
+ - Olympus DS2 demuxer and decoder
+ - Grundig DSS SP support; the DSS SP decoder now decodes at 12000 Hz
+ - Faster seeking with the H.264 QSV decoder
 +- AV2 decoding support through libdav2d
  
  version 9.1:
  - ASTC image encoding and decoding via libastcenc, with .astc and KTX 1.0 muxers and demuxers
 diff --git a/configure b/configure
-index 37eaf8d..e014b91 100755
+index aadbdf1950..08bd034ff1 100755
 --- a/configure
 +++ b/configure
 @@ -227,6 +227,7 @@ External library support:
@@ -106,7 +107,7 @@ index 37eaf8d..e014b91 100755
      libdc1394
      libflite
      libfontconfig
-@@ -3826,6 +3828,8 @@ libcodec2_decoder_deps="libcodec2"
+@@ -3831,6 +3833,8 @@ libcodec2_decoder_deps="libcodec2"
  libcodec2_encoder_deps="libcodec2"
  libdav1d_decoder_deps="libdav1d"
  libdav1d_decoder_select="itut_t35"
@@ -115,7 +116,7 @@ index 37eaf8d..e014b91 100755
  libdavs2_decoder_deps="libdavs2"
  libdavs2_decoder_select="avs2_parser"
  libfdk_aac_decoder_deps="libfdk_aac"
-@@ -7315,6 +7319,9 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
+@@ -7322,6 +7326,9 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
  enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
  enabled libcurl           && check_pkg_config libcurl "libcurl >= 7.88.0" curl/curl.h curl_easy_init
  enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
@@ -126,21 +127,21 @@ index 37eaf8d..e014b91 100755
  enabled libdc1394         && require_pkg_config libdc1394 libdc1394-2 dc1394/dc1394.h dc1394_new
  enabled libdrm            && check_pkg_config libdrm libdrm xf86drm.h drmGetVersion
 diff --git a/doc/APIchanges b/doc/APIchanges
-index f540e4c..88c53d2 100644
+index 5cc56b9324..8c39713f27 100644
 --- a/doc/APIchanges
 +++ b/doc/APIchanges
 @@ -2,6 +2,9 @@ The last version increases of all libraries were on 2026-06-23.
  
  API changes, most recent first:
  
-+2026-12-xx - xxxxxxxxxx - lavc 63.31.100 - codec_id.h
++2026-12-xx - xxxxxxxxxx - lavc 63.37.100 - codec_id.h
 +  Add AV_CODEC_ID_AV2.
 +
- 2026-12-xx - xxxxxxxxxx - lavu 61.22.100 - avstring.h
-   Add AV_ESCAPE_MODE_JSON.
+ 2026-12-xx - xxxxxxxxxx - lavc 63.36.100 - codec_id.h
+   Add AV_CODEC_ID_DSS_MIXED.
  
 diff --git a/doc/general_contents.texi b/doc/general_contents.texi
-index 578a812..eaf9a38 100644
+index 192b11b12c..2640b04e22 100644
 --- a/doc/general_contents.texi
 +++ b/doc/general_contents.texi
 @@ -164,6 +164,17 @@ FFmpeg can make use of the dav1d library for AV1 video decoding.
@@ -161,7 +162,7 @@ index 578a812..eaf9a38 100644
  @section davs2
  
  FFmpeg can make use of the davs2 library for AVS2-P2/IEEE1857.4 video decoding.
-@@ -1047,6 +1058,8 @@ following image formats are supported:
+@@ -1050,6 +1061,8 @@ following image formats are supported:
      @tab fourcc: AASC
  @item AV1                    @tab  E  @tab  E
      @tab Supported through external libraries libaom, libdav1d, librav1e and libsvtav1
@@ -171,10 +172,10 @@ index 578a812..eaf9a38 100644
      @tab fourcc: AVrp
  @item AVS2-P2/IEEE1857.4     @tab  E  @tab  E
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index 9ad5397..6bdd6ad 100644
+index 0c5dc36a3d..430e9f4c91 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -1200,6 +1200,7 @@ OBJS-$(CONFIG_LIBASTCENC_DECODER)         += libastcdec.o
+@@ -1197,6 +1197,7 @@ OBJS-$(CONFIG_LIBASTCENC_DECODER)         += libastcdec.o
  OBJS-$(CONFIG_LIBCODEC2_DECODER)          += libcodec2.o
  OBJS-$(CONFIG_LIBCODEC2_ENCODER)          += libcodec2.o
  OBJS-$(CONFIG_LIBDAV1D_DECODER)           += libdav1d.o av1_parse.o
@@ -183,10 +184,10 @@ index 9ad5397..6bdd6ad 100644
  OBJS-$(CONFIG_LIBFDK_AAC_DECODER)         += libfdk-aacdec.o
  OBJS-$(CONFIG_LIBFDK_AAC_ENCODER)         += libfdk-aacenc.o
 diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
-index fe2499b..a52e982 100644
+index 272418d691..cca1baffda 100644
 --- a/libavcodec/allcodecs.c
 +++ b/libavcodec/allcodecs.c
-@@ -786,6 +786,7 @@ extern const FFCodec ff_libastcenc_decoder;
+@@ -788,6 +788,7 @@ extern const FFCodec ff_libastcenc_decoder;
  extern const FFCodec ff_libcodec2_encoder;
  extern const FFCodec ff_libcodec2_decoder;
  extern const FFCodec ff_libdav1d_decoder;
@@ -195,7 +196,7 @@ index fe2499b..a52e982 100644
  extern const FFCodec ff_libfdk_aac_encoder;
  extern const FFCodec ff_libfdk_aac_decoder;
 diff --git a/libavcodec/codec_desc.c b/libavcodec/codec_desc.c
-index dd63c21..fd249d9 100644
+index e3706a8859..44faab4979 100644
 --- a/libavcodec/codec_desc.c
 +++ b/libavcodec/codec_desc.c
 @@ -2017,6 +2017,14 @@ static const AVCodecDescriptor codec_descriptors[] = {
@@ -214,7 +215,7 @@ index dd63c21..fd249d9 100644
      /* various PCM "codecs" */
      {
 diff --git a/libavcodec/codec_id.h b/libavcodec/codec_id.h
-index 8c78bbc..8d534c9 100644
+index 612e7779aa..a8ad1de2ca 100644
 --- a/libavcodec/codec_id.h
 +++ b/libavcodec/codec_id.h
 @@ -327,6 +327,7 @@ enum AVCodecID {
@@ -227,7 +228,7 @@ index 8c78bbc..8d534c9 100644
      AV_CODEC_ID_FIRST_AUDIO = 0x10000,     ///< A dummy id pointing at the start of audio codecs
 diff --git a/libavcodec/libdav2d.c b/libavcodec/libdav2d.c
 new file mode 100644
-index 0000000..08177bc
+index 0000000000..08177bcfe3
 --- /dev/null
 +++ b/libavcodec/libdav2d.c
 @@ -0,0 +1,889 @@
@@ -1120,6 +1121,21 @@ index 0000000..08177bc
 +    .p.priv_class   = &libdav2d_class,
 +    .p.wrapper_name = "libdav2d",
 +};
+diff --git a/libavcodec/version.h b/libavcodec/version.h
+index c5b80dc383..376388c5bb 100644
+--- a/libavcodec/version.h
++++ b/libavcodec/version.h
+@@ -29,8 +29,8 @@
+ 
+ #include "version_major.h"
+ 
+-#define LIBAVCODEC_VERSION_MINOR  36
+-#define LIBAVCODEC_VERSION_MICRO 102
++#define LIBAVCODEC_VERSION_MINOR  37
++#define LIBAVCODEC_VERSION_MICRO 100
+ 
+ #define LIBAVCODEC_VERSION_INT  AV_VERSION_INT(LIBAVCODEC_VERSION_MAJOR, \
+                                                LIBAVCODEC_VERSION_MINOR, \
 -- 
 2.55.0.windows.2
 
