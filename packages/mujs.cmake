@@ -10,6 +10,8 @@ host=mingw")
 ExternalProject_Add(mujs
     GIT_REPOSITORY https://codeberg.org/ccxvii/mujs.git
     SOURCE_DIR ${SOURCE_LOCATION}
+    GIT_REMOTE_NAME origin
+    GIT_TAG master
     GIT_CLONE_FLAGS "--filter=tree:0"
     PATCH_COMMAND ${EXEC} git am --3way ${CMAKE_CURRENT_SOURCE_DIR}/mujs-*.patch
     UPDATE_COMMAND ""

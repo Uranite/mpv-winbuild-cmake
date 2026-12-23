@@ -85,7 +85,7 @@ function(force_rebuild_git _name)
 
     if("${git_remote_name}" STREQUAL "" AND NOT "${git_tag}" STREQUAL "")
         # GIT_REMOTE_NAME is not set when commit hash is specified
-        set(reset "")
+        set(reset "${git_tag}")
     elseif(NOT "${git_reset}" STREQUAL "")
         set(reset "${git_reset}")
     else()

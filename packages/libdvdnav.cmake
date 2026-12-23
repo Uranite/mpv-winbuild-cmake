@@ -2,6 +2,8 @@ ExternalProject_Add(libdvdnav
     DEPENDS libdvdread
     GIT_REPOSITORY https://code.videolan.org/videolan/libdvdnav.git
     SOURCE_DIR ${SOURCE_LOCATION}
+    GIT_REMOTE_NAME origin
+    GIT_TAG master
     GIT_CLONE_FLAGS "--filter=tree:0"
     UPDATE_COMMAND ""
     PATCH_COMMAND ${EXEC} git am --3way ${CMAKE_CURRENT_SOURCE_DIR}/libdvdnav-*.patch

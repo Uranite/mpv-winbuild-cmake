@@ -2,6 +2,9 @@ name: mpv clang
 permissions:
   actions: write
   contents: write
+concurrency:
+  group: clang-cache
+  cancel-in-progress: false
 defaults:
   run:
     shell: bash
@@ -72,20 +75,11 @@ jobs:
         with:
           ref: master
 
-      - name: Loading clang sysroot cache
-        uses: actions/cache/restore@main
-        with:
-          path: |
-            clang_root
-          key: ${{ secrets.CACHE_VERSION }}-clang_root-${{ github.run_id }}
-          restore-keys: |
-            ${{ secrets.CACHE_VERSION }}-clang_root
-
       - name: Loading repository cache
         uses: actions/cache/restore@main
         with:
           path: src_packages
-          key: ${{ secrets.CACHE_VERSION }}-repository-${{ github.run_id }}
+          key: ${{ secrets.CACHE_VERSION }}-repository
           restore-keys: |
             ${{ secrets.CACHE_VERSION }}-repository
 
@@ -94,13 +88,25 @@ jobs:
         with:
           path: |
             build_${{ matrix.bit }}
-          key: ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain-${{ github.run_id }}
+          key: ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain
           restore-keys: |
             ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain
 
-      - name: Cleaning cached package state
+      - name: Loading clang sysroot cache
+        uses: actions/cache/restore@main
+        with:
+          path: |
+            clang_root
+          key: ${{ secrets.CACHE_VERSION }}-clang_root
+          restore-keys: |
+            ${{ secrets.CACHE_VERSION }}-clang_root
+
+      - name: Checking cached package state
         run: |
-          rm -rf build_$BIT/packages src_packages
+          if [[ ! -d src_packages ]] || [[ -z "$(ls -A src_packages)" ]]; then
+            echo "Repository cache is missing; discarding cached package state"
+            rm -rf src_packages build_$BIT/packages
+          fi
 
       - name: Running custom command
         if: ${{ github.event.inputs.command != '' }}
@@ -169,28 +175,32 @@ jobs:
         run: |
           ninja -C build_$BIT cargo-clean
 
-      - name: Saving clang sysroot cache
-        uses: actions/cache/save@main
-        if: ${{ always() && matrix.bit == 'x86_64' }}
+      - name: Deleting repository cache
+        uses: ./.github/actions/delete-cache
+        if: ${{ steps.build_mpv_step.outcome == 'success' && matrix.bit == 'x86_64' }}
         with:
-          path: |
-            clang_root
-          key: ${{ secrets.CACHE_VERSION }}-clang_root-${{ github.run_id }}
+          key: ${{ secrets.CACHE_VERSION }}-repository
 
       - name: Saving repository cache
         uses: actions/cache/save@main
-        if: ${{ always() && matrix.bit == 'x86_64' }}
+        if: ${{ steps.build_mpv_step.outcome == 'success' && matrix.bit == 'x86_64' }}
         with:
           path: src_packages
-          key: ${{ secrets.CACHE_VERSION }}-repository-${{ github.run_id }}
+          key: ${{ secrets.CACHE_VERSION }}-repository
+
+      - name: Deleting ${{ matrix.bit }} toolchain cache
+        uses: ./.github/actions/delete-cache
+        if: ${{ steps.build_mpv_step.outcome == 'success' }}
+        with:
+          key: ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain
 
       - name: Saving ${{ matrix.bit }} toolchain cache
         uses: actions/cache/save@main
-        if: always()
+        if: ${{ steps.build_mpv_step.outcome == 'success' }}
         with:
           path: |
             build_${{ matrix.bit }}
-          key: ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain-${{ github.run_id }}
+          key: ${{ secrets.CACHE_VERSION }}-clang-${{ matrix.bit }}_toolchain
 
       - name: Saving release_${{ matrix.bit }} cache
         uses: actions/cache/save@main
