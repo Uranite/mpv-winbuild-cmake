@@ -14,7 +14,7 @@ ${TARGET_ARCH}-ar rcs \"\$2/libdsv2.a\" \"\$2/bmc.o\" \"\$2/bs.o\" \"\$2/dsv.o\"
 
 ExternalProject_Add(dsv2
     GIT_REPOSITORY https://github.com/LMP88959/Digital-Subband-Video-2.git
-    GIT_TAG a0148401f93f8d1cdfa10bc1b28c1d00c89a7711
+    GIT_TAG d41e3017072ee44e5b29921c558ad9df8cfbc462
     SOURCE_DIR ${SOURCE_LOCATION}
     GIT_CLONE_FLAGS "--filter=tree:0"
     PATCH_COMMAND ${EXEC} git apply ${CMAKE_CURRENT_SOURCE_DIR}/dsv2-0001-disable-asserts.patch
