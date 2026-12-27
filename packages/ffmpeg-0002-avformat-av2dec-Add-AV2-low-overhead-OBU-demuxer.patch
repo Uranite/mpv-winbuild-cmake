@@ -1,4 +1,4 @@
-From 50d21c123a5183467eaec21a6879c8e85737f6a9 Mon Sep 17 00:00:00 2001
+From eab8712bb387d22bdebfe32c833ac2fd1d3d7436 Mon Sep 17 00:00:00 2001
 From: AdityaTeltia <teltia.aditya22@gmail.com>
 Date: Sun, 17 May 2026 13:44:44 +0530
 Subject: [PATCH] avformat/av2dec: Add AV2 low overhead OBU demuxer
@@ -35,12 +35,12 @@ Co-authored-by: James Almer <jamrial@gmail.com>
  create mode 100644 tests/ref/fate/av2-demux
 
 diff --git a/Changelog b/Changelog
-index 4c5351bce9..79973624f5 100644
+index 2bed18b917..c610c44cb3 100644
 --- a/Changelog
 +++ b/Changelog
-@@ -22,6 +22,7 @@ version <next>:
- - Grundig DSS SP support; the DSS SP decoder now decodes at 12000 Hz
- - Faster seeking with the H.264 QSV decoder
+@@ -26,6 +26,7 @@ version <next>:
+ - VVC decoder supports multilayer bitstreams
+ - eac3_frame_merge bitstream filter
  - AV2 decoding support through libdav2d
 +- AV2 low overhead OBU demuxer
  
@@ -122,7 +122,7 @@ index 0000000000..2960491d2e
 +
 +#endif /* AVCODEC_AV2_H */
 diff --git a/libavformat/Makefile b/libavformat/Makefile
-index e32364fb9e..8be920420d 100644
+index 0266d396dc..fd3553ff55 100644
 --- a/libavformat/Makefile
 +++ b/libavformat/Makefile
 @@ -452,6 +452,7 @@ OBJS-$(CONFIG_NUT_DEMUXER)               += nutdec.o nut.o
@@ -467,7 +467,7 @@ index 0000000000..65e5ead3aa
 +    .read_packet    = av2_read_packet,
 +};
 diff --git a/tests/Makefile b/tests/Makefile
-index 480e782e2a..06027ac7df 100644
+index 06a0258677..b4a153d950 100644
 --- a/tests/Makefile
 +++ b/tests/Makefile
 @@ -187,6 +187,7 @@ include $(SRC_PATH)/tests/fate/apv.mak

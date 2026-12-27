@@ -1,4 +1,4 @@
-From b0cb7f078ba8639221137f02c574531b99722846 Mon Sep 17 00:00:00 2001
+From 8d0cdac9e2112f42c7901addf0b453487dcc19b5 Mon Sep 17 00:00:00 2001
 From: Uranite <62639703+Uranite@users.noreply.github.com>
 Date: Fri, 18 Dec 2026 09:20:10 +0700
 Subject: [PATCH] avformat: add AV2 container tags for IVF, Matroska, MP4 and
@@ -16,7 +16,7 @@ raw OBU demuxer.
  5 files changed, 10 insertions(+), 2 deletions(-)
 
 diff --git a/libavformat/isom_tags.c b/libavformat/isom_tags.c
-index 874d39d580..cd4438a4d1 100644
+index 222b5af1dc..f9c427f78f 100644
 --- a/libavformat/isom_tags.c
 +++ b/libavformat/isom_tags.c
 @@ -156,6 +156,7 @@ const AVCodecTag ff_codec_movvideo_tags[] = {
@@ -82,10 +82,10 @@ index 60584e2687..65e3bdbd4e 100644
      {"A_VORBIS"         , AV_CODEC_ID_VORBIS},
      {"A_OPUS"           , AV_CODEC_ID_OPUS},
 diff --git a/libavformat/movenc.c b/libavformat/movenc.c
-index 161b0eadb7..f93283bdec 100644
+index 4b0e1dae8d..7617178c45 100644
 --- a/libavformat/movenc.c
 +++ b/libavformat/movenc.c
-@@ -10549,6 +10549,7 @@ static const AVCodecTag codec_mp4_tags[] = {
+@@ -10576,6 +10576,7 @@ static const AVCodecTag codec_mp4_tags[] = {
      { AV_CODEC_ID_TSCC2,           MKTAG('m', 'p', '4', 'v') },
      { AV_CODEC_ID_VP9,             MKTAG('v', 'p', '0', '9') },
      { AV_CODEC_ID_AV1,             MKTAG('a', 'v', '0', '1') },
@@ -94,7 +94,7 @@ index 161b0eadb7..f93283bdec 100644
      { AV_CODEC_ID_AAC,             MKTAG('m', 'p', '4', 'a') },
      { AV_CODEC_ID_APPLE_APAC,      MKTAG('a', 'p', 'a', 'c') },
 diff --git a/libavformat/riff.c b/libavformat/riff.c
-index d804db6a91..55b99a4c12 100644
+index b7b86316b2..6f8e808a4c 100644
 --- a/libavformat/riff.c
 +++ b/libavformat/riff.c
 @@ -483,6 +483,7 @@ const AVCodecTag ff_codec_bmp_tags[] = {

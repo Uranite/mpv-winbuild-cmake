@@ -47,7 +47,7 @@ ExternalProject_Add(ffmpeg
         libva
         openal-soft
     GIT_REPOSITORY https://github.com/FFmpeg/FFmpeg.git
-    GIT_TAG dfcf3ed575c58cecdbe01bdc9c3f96dc5d77c734
+    GIT_TAG 4bb39122545d627f11db62ff3fb503c1d27218aa
     SOURCE_DIR ${SOURCE_LOCATION}
     GIT_CLONE_FLAGS "--sparse --filter=tree:0"
     GIT_CLONE_POST_COMMAND "sparse-checkout set --no-cone /* !tests/ref/fate"

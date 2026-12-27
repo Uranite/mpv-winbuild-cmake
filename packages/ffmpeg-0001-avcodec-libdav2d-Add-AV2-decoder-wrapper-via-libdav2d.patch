@@ -1,4 +1,4 @@
-From 2c376e7f38a4a0e5419d15c3c9c446f5efce3b95 Mon Sep 17 00:00:00 2001
+From e9a6a3ec75ed36d58a86470dc11285930ca95270 Mon Sep 17 00:00:00 2001
 From: AdityaTeltia <teltia.aditya22@gmail.com>
 Date: Sun, 3 May 2026 12:12:22 +0530
 Subject: [PATCH] avcodec/libdav2d: Add AV2 decoder wrapper via libdav2d
@@ -71,24 +71,23 @@ and against 6fbce209, where results match dav2d's own CLI.
  libavcodec/codec_desc.c   |   8 +
  libavcodec/codec_id.h     |   1 +
  libavcodec/libdav2d.c     | 889 ++++++++++++++++++++++++++++++++++++++
- libavcodec/version.h      |   4 +-
- 10 files changed, 926 insertions(+), 2 deletions(-)
+ 9 files changed, 924 insertions(+)
  create mode 100644 libavcodec/libdav2d.c
 
 diff --git a/Changelog b/Changelog
-index 449364d724..4c5351bce9 100644
+index e73441bdd1..2bed18b917 100644
 --- a/Changelog
 +++ b/Changelog
-@@ -21,6 +21,7 @@ version <next>:
- - Olympus DS2 demuxer and decoder
- - Grundig DSS SP support; the DSS SP decoder now decodes at 12000 Hz
- - Faster seeking with the H.264 QSV decoder
+@@ -25,6 +25,7 @@ version <next>:
+ - FLAC configuration support in CAF
+ - VVC decoder supports multilayer bitstreams
+ - eac3_frame_merge bitstream filter
 +- AV2 decoding support through libdav2d
  
  version 9.1:
  - ASTC image encoding and decoding via libastcenc, with .astc and KTX 1.0 muxers and demuxers
 diff --git a/configure b/configure
-index aadbdf1950..08bd034ff1 100755
+index ffd37e49e6..571a555efe 100755
 --- a/configure
 +++ b/configure
 @@ -227,6 +227,7 @@ External library support:
@@ -107,7 +106,7 @@ index aadbdf1950..08bd034ff1 100755
      libdc1394
      libflite
      libfontconfig
-@@ -3831,6 +3833,8 @@ libcodec2_decoder_deps="libcodec2"
+@@ -3833,6 +3835,8 @@ libcodec2_decoder_deps="libcodec2"
  libcodec2_encoder_deps="libcodec2"
  libdav1d_decoder_deps="libdav1d"
  libdav1d_decoder_select="itut_t35"
@@ -116,7 +115,7 @@ index aadbdf1950..08bd034ff1 100755
  libdavs2_decoder_deps="libdavs2"
  libdavs2_decoder_select="avs2_parser"
  libfdk_aac_decoder_deps="libfdk_aac"
-@@ -7322,6 +7326,9 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
+@@ -7324,6 +7328,9 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
  enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
  enabled libcurl           && check_pkg_config libcurl "libcurl >= 7.88.0" curl/curl.h curl_easy_init
  enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
@@ -1121,21 +1120,6 @@ index 0000000000..08177bcfe3
 +    .p.priv_class   = &libdav2d_class,
 +    .p.wrapper_name = "libdav2d",
 +};
-diff --git a/libavcodec/version.h b/libavcodec/version.h
-index c5b80dc383..376388c5bb 100644
---- a/libavcodec/version.h
-+++ b/libavcodec/version.h
-@@ -29,8 +29,8 @@
- 
- #include "version_major.h"
- 
--#define LIBAVCODEC_VERSION_MINOR  36
--#define LIBAVCODEC_VERSION_MICRO 102
-+#define LIBAVCODEC_VERSION_MINOR  37
-+#define LIBAVCODEC_VERSION_MICRO 100
- 
- #define LIBAVCODEC_VERSION_INT  AV_VERSION_INT(LIBAVCODEC_VERSION_MAJOR, \
-                                                LIBAVCODEC_VERSION_MINOR, \
 -- 
 2.55.0.windows.2
 

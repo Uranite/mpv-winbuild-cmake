@@ -1,6 +1,6 @@
 ExternalProject_Add(dav2d
     GIT_REPOSITORY https://code.videolan.org/videolan/dav2d.git
-    GIT_TAG 7fa18b20a672b248a3af588f335914e0456b30c4
+    GIT_TAG 293407c3042636831bc246392bde470ed79307ce
     SOURCE_DIR ${SOURCE_LOCATION}
     GIT_CLONE_FLAGS "--filter=tree:0"
     UPDATE_COMMAND ""
