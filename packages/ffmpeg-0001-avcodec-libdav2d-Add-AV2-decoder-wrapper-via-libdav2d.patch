@@ -1,4 +1,4 @@
-From e9a6a3ec75ed36d58a86470dc11285930ca95270 Mon Sep 17 00:00:00 2001
+From dbc08ec5929dc6ea5185ceaf2a0973f3c5e78576 Mon Sep 17 00:00:00 2001
 From: AdityaTeltia <teltia.aditya22@gmail.com>
 Date: Sun, 3 May 2026 12:12:22 +0530
 Subject: [PATCH] avcodec/libdav2d: Add AV2 decoder wrapper via libdav2d
@@ -87,7 +87,7 @@ index e73441bdd1..2bed18b917 100644
  version 9.1:
  - ASTC image encoding and decoding via libastcenc, with .astc and KTX 1.0 muxers and demuxers
 diff --git a/configure b/configure
-index ffd37e49e6..571a555efe 100755
+index b44745a79c..64679ab7c9 100755
 --- a/configure
 +++ b/configure
 @@ -227,6 +227,7 @@ External library support:
@@ -106,7 +106,7 @@ index ffd37e49e6..571a555efe 100755
      libdc1394
      libflite
      libfontconfig
-@@ -3833,6 +3835,8 @@ libcodec2_decoder_deps="libcodec2"
+@@ -3834,6 +3836,8 @@ libcodec2_decoder_deps="libcodec2"
  libcodec2_encoder_deps="libcodec2"
  libdav1d_decoder_deps="libdav1d"
  libdav1d_decoder_select="itut_t35"
@@ -115,7 +115,7 @@ index ffd37e49e6..571a555efe 100755
  libdavs2_decoder_deps="libdavs2"
  libdavs2_decoder_select="avs2_parser"
  libfdk_aac_decoder_deps="libfdk_aac"
-@@ -7324,6 +7328,9 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
+@@ -7328,6 +7332,9 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
  enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
  enabled libcurl           && check_pkg_config libcurl "libcurl >= 7.88.0" curl/curl.h curl_easy_init
  enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
